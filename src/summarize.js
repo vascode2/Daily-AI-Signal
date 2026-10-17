@@ -9,6 +9,112 @@
 
 const ENDPOINT = 'https://generativelanguage.googleapis.com/v1beta/models';
 
+// GitHub Copilot chat completions API (OpenAI-compatible). Authenticated with a
+// GitHub OAuth/PAT token tied to a Copilot subscription.
+const COPILOT_ENDPOINT = 'https://api.githubcopilot.com';
+
+function getCopilotConfig() {
+  const token = process.env.COPILOT_API_TOKEN || process.env.GH_TOKEN;
+  if (!token) return null;
+  const models = (process.env.COPILOT_MODEL || 'gpt-5.4-mini')
+    .split(',')
+    .map(s => s.trim())
+    .filter(Boolean);
+  return { token, models };
+}
+
+async function callCopilot(model, prompt, token, timeoutMs) {
+  const res = await fetch(`${COPILOT_ENDPOINT}/chat/completions`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${token}`,
+      'Accept': 'application/json',
+      'Editor-Version': 'vscode/1.99.0',
+      'Editor-Plugin-Version': 'copilot-chat/1.250.0'
+    },
+    signal: AbortSignal.timeout(timeoutMs),
+    body: JSON.stringify({
+      model,
+      messages: [{ role: 'user', content: prompt }],
+      temperature: 0.3,
+      max_tokens: 2048
+    })
+  });
+  if (!res.ok) {
+    const body = await res.text();
+    const err = new Error(`Copilot ${model} failed (${res.status}): ${body.slice(0, 300)}`);
+    err.status = res.status;
+    err.retryAfter = parseFloat(res.headers.get('retry-after') || '0');
+    throw err;
+  }
+  return await res.json().then(d => d?.choices?.[0]?.message?.content?.trim()) || '';
+}
+
+/**
+ * Try Copilot model chain first (if configured). Each model is retried once on
+ * 429 with Retry-After; advances to the next model on 404/429/5xx.
+ */
+async function generateWithFallback(prompt, apiKey, timeoutMs) {
+  const copilot = getCopilotConfig();
+  if (copilot) {
+    let copilotLastErr;
+    for (const model of copilot.models) {
+      for (let attempt = 1; attempt <= 2; attempt++) {
+        try {
+          const text = await callCopilot(model, prompt, copilot.token, timeoutMs);
+          if (text) return text;
+          break;
+        } catch (err) {
+          copilotLastErr = err;
+          if (err.status === 429 && attempt === 1) {
+            const wait = Math.min((err.retryAfter || 8) * 1000, 20000);
+            console.warn(`[summarize] copilot/${model} rate-limited (429); waiting ${wait}ms then retrying.`);
+            await sleep(wait);
+            continue;
+          }
+          if (err.status === 404 || err.status === 429 || err.status >= 500) {
+            console.warn(`[summarize] copilot/${model} unavailable (${err.status}); trying next model.`);
+            break;
+          }
+          if (err.status === 400 && /unsupported_api_for_model|model_not_supported/.test(err.message)) {
+            console.warn(`[summarize] copilot/${model} not supported on this endpoint; trying next model.`);
+            break;
+          }
+          throw err;
+        }
+      }
+    }
+    console.warn(`[summarize] Copilot chain failed (${copilotLastErr?.message || 'all empty'}); falling back to Gemini.`);
+  }
+
+  const models = getModels();
+  let lastErr;
+  for (const model of models) {
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      try {
+        const text = await callGemini(model, prompt, apiKey, timeoutMs);
+        if (text) return text;
+        break; // empty text — try next model
+      } catch (err) {
+        lastErr = err;
+        if (err.status === 429 && attempt === 1) {
+          const wait = Math.min((err.retryAfter || 8) * 1000, 20000);
+          console.warn(`[summarize] ${model} rate-limited (429); waiting ${wait}ms then retrying.`);
+          await sleep(wait);
+          continue; // retry same model
+        }
+        if (err.status === 404 || err.status === 429 || err.status >= 500) {
+          console.warn(`[summarize] ${model} unavailable (${err.status}); trying next model.`);
+          break; // next model
+        }
+        throw err;
+      }
+    }
+  }
+  throw lastErr || new Error('All Gemini models failed');
+}
+
 function getModels() {
   const primary = process.env.GEMINI_MODEL || 'gemini-3.5-flash';
   const fallbacks = (process.env.GEMINI_MODEL_FALLBACKS || '')
@@ -61,38 +167,6 @@ function normalizeMarkdownLinks(text) {
     .replace(/\*\*\[([^\]]+)\]\s+\((https?:\/\/[^)]+)\)\*\*/g, '**[$1]($2)**')
     .replace(/\[([^\]]+)\]\s*\n\s*\((https?:\/\/[^)]+)\)/g, '[$1]($2)')
     .replace(/\*\*\[([^\]]+)\]\s*\n\s*\((https?:\/\/[^)]+)\)\*\*/g, '**[$1]($2)**');
-}
-
-/**
- * Try each model in order. For a 429 (quota), honor Retry-After and retry the
- * same model once before moving on. Advance to the next model on 404/5xx.
- */
-async function generateWithFallback(prompt, apiKey, timeoutMs) {
-  const models = getModels();
-  let lastErr;
-  for (const model of models) {
-    for (let attempt = 1; attempt <= 2; attempt++) {
-      try {
-        const text = await callGemini(model, prompt, apiKey, timeoutMs);
-        if (text) return text;
-        break; // empty text — try next model
-      } catch (err) {
-        lastErr = err;
-        if (err.status === 429 && attempt === 1) {
-          const wait = Math.min((err.retryAfter || 8) * 1000, 20000);
-          console.warn(`[summarize] ${model} rate-limited (429); waiting ${wait}ms then retrying.`);
-          await sleep(wait);
-          continue; // retry same model
-        }
-        if (err.status === 404 || err.status === 429 || err.status >= 500) {
-          console.warn(`[summarize] ${model} unavailable (${err.status}); trying next model.`);
-          break; // next model
-        }
-        throw err;
-      }
-    }
-  }
-  throw lastErr || new Error('All Gemini models failed');
 }
 
 function buildPrompt(topic, posts) {
@@ -151,9 +225,10 @@ export async function summarizeGroups(groups) {
   const apiKey = process.env.GEMINI_API_KEY;
   const timeoutMs = Number(process.env.GEMINI_REQUEST_TIMEOUT_MS || 120000);
   const delayMs = Number(process.env.GEMINI_DELAY_MS || 1500);
+  const hasProvider = Boolean(apiKey || getCopilotConfig());
 
-  if (!apiKey) {
-    console.warn('[summarize] GEMINI_API_KEY not set; using non-AI fallback sections.');
+  if (!hasProvider) {
+    console.warn('[summarize] No AI provider configured (Copilot or GEMINI_API_KEY); using non-AI fallback sections.');
     return groups.map(g => ({ topic: g.topic, section: fallbackSection(g.posts) }));
   }
 
@@ -241,8 +316,8 @@ export async function summarizeArticles(articles) {
   const apiKey = process.env.GEMINI_API_KEY;
   const timeoutMs = Number(process.env.GEMINI_REQUEST_TIMEOUT_MS || 120000);
 
-  if (!apiKey) {
-    console.warn('[summarize] GEMINI_API_KEY not set; using non-AI articles section.');
+  if (!apiKey && !getCopilotConfig()) {
+    console.warn('[summarize] No AI provider configured (Copilot or GEMINI_API_KEY); using non-AI articles section.');
     return fallbackArticlesSection(articles);
   }
 
