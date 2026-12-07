@@ -7,6 +7,8 @@
  * non-AI fallback so the pipeline still produces a digest.
  */
 
+import { initNotifyState, recordFailure, flushNotifyState } from '../scripts/notify-state.js';
+
 const ENDPOINT = 'https://generativelanguage.googleapis.com/v1beta/models';
 
 // GitHub Copilot chat completions API (OpenAI-compatible). Authenticated with a
@@ -55,15 +57,21 @@ async function callCopilot(model, prompt, token, timeoutMs) {
  * Try Copilot model chain first (if configured). Each model is retried once on
  * 429 with Retry-After; advances to the next model on 404/429/5xx.
  */
-async function generateWithFallback(prompt, apiKey, timeoutMs) {
+async function generateWithFallback(prompt, apiKey, timeoutMs, label) {
   const copilot = getCopilotConfig();
   if (copilot) {
     let copilotLastErr;
-    for (const model of copilot.models) {
+    for (let modelIndex = 0; modelIndex < copilot.models.length; modelIndex++) {
+      const model = copilot.models[modelIndex];
       for (let attempt = 1; attempt <= 2; attempt++) {
         try {
           const text = await callCopilot(model, prompt, copilot.token, timeoutMs);
           if (text) return text;
+          recordFailure(label, {
+            model: `copilot/${model}`,
+            attempt: modelIndex + 1,
+            message: 'empty response'
+          });
           break;
         } catch (err) {
           copilotLastErr = err;
@@ -73,6 +81,12 @@ async function generateWithFallback(prompt, apiKey, timeoutMs) {
             await sleep(wait);
             continue;
           }
+          recordFailure(label, {
+            model: `copilot/${model}`,
+            attempt: modelIndex + 1,
+            status: err.status,
+            message: err.message
+          });
           if (err.status === 404 || err.status === 429 || err.status >= 500) {
             console.warn(`[summarize] copilot/${model} unavailable (${err.status}); trying next model.`);
             break;
@@ -95,6 +109,11 @@ async function generateWithFallback(prompt, apiKey, timeoutMs) {
       try {
         const text = await callGemini(model, prompt, apiKey, timeoutMs);
         if (text) return text;
+        recordFailure(label, {
+          model: `gemini/${model}`,
+          attempt: 3,
+          message: 'empty response'
+        });
         break; // empty text — try next model
       } catch (err) {
         lastErr = err;
@@ -104,6 +123,12 @@ async function generateWithFallback(prompt, apiKey, timeoutMs) {
           await sleep(wait);
           continue; // retry same model
         }
+        recordFailure(label, {
+          model: `gemini/${model}`,
+          attempt: 3,
+          status: err.status,
+          message: err.message
+        });
         if (err.status === 404 || err.status === 429 || err.status >= 500) {
           console.warn(`[summarize] ${model} unavailable (${err.status}); trying next model.`);
           break; // next model
@@ -221,7 +246,8 @@ function fallbackSection(posts) {
  * @param {Array<{topic, posts}>} groups
  * @returns {Promise<Array<{topic, section}>>} markdown section per topic
  */
-export async function summarizeGroups(groups) {
+export async function summarizeGroups(groups, date) {
+  initNotifyState(date);
   const apiKey = process.env.GEMINI_API_KEY;
   const timeoutMs = Number(process.env.GEMINI_REQUEST_TIMEOUT_MS || 120000);
   const delayMs = Number(process.env.GEMINI_DELAY_MS || 1500);
@@ -229,6 +255,8 @@ export async function summarizeGroups(groups) {
 
   if (!hasProvider) {
     console.warn('[summarize] No AI provider configured (Copilot or GEMINI_API_KEY); using non-AI fallback sections.');
+    recordFailure('all', { model: 'none', attempt: 99, message: 'No AI provider configured; using non-AI fallback sections.' });
+    flushNotifyState();
     return groups.map(g => ({ topic: g.topic, section: fallbackSection(g.posts) }));
   }
 
@@ -238,7 +266,8 @@ export async function summarizeGroups(groups) {
       const section = await generateWithFallback(
         buildPrompt(g.topic, g.posts),
         apiKey,
-        timeoutMs
+        timeoutMs,
+        g.topic
       );
       results.push({
         topic: g.topic,
@@ -247,8 +276,10 @@ export async function summarizeGroups(groups) {
       console.log(`[summarize] ${g.topic}: done.`);
     } catch (err) {
       console.error(`[summarize] ${g.topic} failed: ${err.message}`);
+      recordFailure(g.topic, { model: 'all', attempt: 99, message: err.message });
       results.push({ topic: g.topic, section: fallbackSection(g.posts) });
     }
+    flushNotifyState();
     await new Promise(r => setTimeout(r, delayMs));
   }
   return results;
@@ -310,23 +341,29 @@ function fallbackArticlesSection(articles) {
  * @param {Array} articles - records from src/monitors/artificial-analysis.js
  * @returns {Promise<string>} markdown list (no heading), '' when nothing is new
  */
-export async function summarizeArticles(articles) {
+export async function summarizeArticles(articles, date) {
   if (!articles?.length) return '';
 
+  initNotifyState(date);
   const apiKey = process.env.GEMINI_API_KEY;
   const timeoutMs = Number(process.env.GEMINI_REQUEST_TIMEOUT_MS || 120000);
 
   if (!apiKey && !getCopilotConfig()) {
     console.warn('[summarize] No AI provider configured (Copilot or GEMINI_API_KEY); using non-AI articles section.');
+    recordFailure('articles', { model: 'none', attempt: 99, message: 'No AI provider configured; using non-AI articles section.' });
+    flushNotifyState();
     return fallbackArticlesSection(articles);
   }
 
   try {
-    const text = await generateWithFallback(buildArticlesPrompt(articles), apiKey, timeoutMs);
+    const text = await generateWithFallback(buildArticlesPrompt(articles), apiKey, timeoutMs, 'articles');
     console.log('[summarize] articles: done.');
     return normalizeMarkdownLinks(text || fallbackArticlesSection(articles));
   } catch (err) {
     console.error(`[summarize] articles failed: ${err.message}`);
+    recordFailure('articles', { model: 'all', attempt: 99, message: err.message });
     return fallbackArticlesSection(articles);
+  } finally {
+    flushNotifyState();
   }
 }

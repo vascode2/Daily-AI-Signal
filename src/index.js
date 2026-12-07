@@ -26,6 +26,7 @@ import { summarizeGroups, summarizeArticles } from './summarize.js';
 import { buildDigest, buildArticlesSection, saveDigest, digestDate } from './render-markdown.js';
 import { publishDigest } from './notion.js';
 import { findNewArticles } from './monitors/artificial-analysis.js';
+import { initNotifyState, finishNotifyState } from '../scripts/notify-state.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(__dirname, '..');
@@ -53,6 +54,7 @@ async function main() {
   const topicsConfig = await loadJson('config/topics.json');
   const articlesConfig = await loadJson('config/articles.json');
   const date = digestDate();
+  initNotifyState(date);
 
   console.log(`\n=== ${isKorean ? '데일리 AI 시그널' : 'Daily AI Signal'} — ${date} ===\n`);
 
@@ -77,7 +79,7 @@ async function main() {
 
   // 3. Summarize each group with Gemini.
   console.log('[3/6] Summarizing with Gemini...');
-  const sections = await summarizeGroups(groups);
+  const sections = await summarizeGroups(groups, date);
 
   // 4. Check Artificial Analysis for newly published articles.
   let articlesBlock = '';
@@ -89,7 +91,7 @@ async function main() {
     console.log(`[4/6] Checking ${articlesConfig.name} for new articles (last ${lookbackDays}d)...`);
     try {
       const result = await findNewArticles({ ...articlesConfig, lookbackDays });
-      const section = await summarizeArticles(result.articles);
+      const section = await summarizeArticles(result.articles, date);
       articlesBlock = buildArticlesSection({ result, section });
     } catch (err) {
       // A monitored site going down must never break the daily digest.
@@ -140,10 +142,12 @@ async function main() {
     }
   }
 
+  finishNotifyState();
   console.log('\nDone.');
 }
 
 main().catch(err => {
   console.error('Fatal error:', err);
+  finishNotifyState();
   process.exit(1);
 });
