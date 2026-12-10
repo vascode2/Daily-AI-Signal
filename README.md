@@ -178,7 +178,7 @@ runs but tend to break in CI.
 This repo includes a scheduled workflow at
 `.github/workflows/daily-ai-signal.yml`.
 
-- Schedule: daily at `03:30 America/New_York` (DST-safe via `07:30` + `08:30` UTC triggers)
+- Schedule: daily at `03:00 America/New_York` (DST-safe via `07:00` + `08:00` UTC triggers)
 - Also supports manual run via **Actions → Daily AI Signal → Run workflow**
 
 ### Required GitHub repository secrets

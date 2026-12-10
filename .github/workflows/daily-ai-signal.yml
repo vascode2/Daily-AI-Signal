@@ -3,11 +3,11 @@ name: Daily AI Signal
 on:
   workflow_dispatch:
   schedule:
-    # 3:30 AM America/New_York (DST-safe): run at both 07:30 and 08:30 UTC,
-    # then a step below picks whichever cron equals 03:30 ET for the current
+    # 3:00 AM America/New_York (DST-safe): run at both 07:00 and 08:00 UTC,
+    # then a step below picks whichever cron equals 03:00 ET for the current
     # DST offset (immune to GitHub's scheduler delays — see the gate step).
-    - cron: "30 7 * * *"
-    - cron: "30 8 * * *"
+    - cron: "0 7 * * *"
+    - cron: "0 8 * * *"
 
 concurrency:
   group: daily-ai-signal
@@ -104,7 +104,7 @@ jobs:
             echo "DIGEST_SKIP_ARTICLES=${DIGEST_SKIP_ARTICLES:-false}"
           } >> "$GITHUB_ENV"
 
-      - name: Select the 03:30 ET cron for the current DST period
+      - name: Select the 03:00 ET cron for the current DST period
         if: github.event_name == 'schedule'
         env:
           # The cron expression that actually triggered this run.
@@ -112,18 +112,18 @@ jobs:
         run: |
           # GitHub's scheduler is best-effort and often delays runs by many
           # minutes/hours, so we must NOT gate on the wall-clock execution time.
-          # Instead, we run once per day by picking the cron that equals 03:30 ET
+          # Instead, we run once per day by picking the cron that equals 03:00 ET
           # for the current DST offset:
-          #   EDT (-0400): 07:30 UTC == 03:30 ET  -> use "30 7 * * *"
-          #   EST (-0500): 08:30 UTC == 03:30 ET  -> use "30 8 * * *"
+          #   EDT (-0400): 07:00 UTC == 03:00 ET  -> use "0 7 * * *"
+          #   EST (-0500): 08:00 UTC == 03:00 ET  -> use "0 8 * * *"
           offset=$(TZ=America/New_York date +%z)
           run=false
-          if [ "$offset" = "-0400" ] && [ "$TRIGGERED_CRON" = "30 7 * * *" ]; then run=true; fi
-          if [ "$offset" = "-0500" ] && [ "$TRIGGERED_CRON" = "30 8 * * *" ]; then run=true; fi
+          if [ "$offset" = "-0400" ] && [ "$TRIGGERED_CRON" = "0 7 * * *" ]; then run=true; fi
+          if [ "$offset" = "-0500" ] && [ "$TRIGGERED_CRON" = "0 8 * * *" ]; then run=true; fi
           if [ "$run" = "true" ]; then
-            echo "Running: cron '$TRIGGERED_CRON' matches 03:30 ET (offset $offset)."
+            echo "Running: cron '$TRIGGERED_CRON' matches 03:00 ET (offset $offset)."
           else
-            echo "Skipping: cron '$TRIGGERED_CRON' is not the 03:30 ET cron for offset $offset."
+            echo "Skipping: cron '$TRIGGERED_CRON' is not the 03:00 ET cron for offset $offset."
           fi
           echo "RUN_PIPELINE=$run" >> "$GITHUB_ENV"
 
