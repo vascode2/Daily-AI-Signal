@@ -118,8 +118,8 @@ Adding a new source = new file in `src/collectors/`, a section in
 ### Conventions
 
 * Gemini: `GEMINI_MODEL` + `GEMINI_MODEL_FALLBACKS` chain; retry-next on 404/429.
-* Notion: `NOTION_TOKEN` + `NOTION_PAGE_ID` (parent page); each day is a child page
-  titled `🤖 Daily AI Signal — <date>`, inserted at `page_start`, de-duped by title.
+* Notion: `NOTION_TOKEN` + `NOTION_PAGE_ID` (parent page titled `Daily AI Signal`); each day is a child page
+  titled `<date>`, inserted at `page_start`, de-duped by title. Legacy `🤖 … — <date>` titles are archived once.
 * Secrets/tunables in `.env` (see `.env.example`). Never commit `.env`.
 * Graceful degradation: missing `GEMINI_API_KEY` → non-AI fallback sections;
   missing Notion vars or `--skip-notion` → local Markdown only; article-monitor

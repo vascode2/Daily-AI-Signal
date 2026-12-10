@@ -16,7 +16,7 @@ same Gemini + Notion conventions.
 4. **Monitor** — checks [Artificial Analysis](https://artificialanalysis.ai/articles) for
    newly published articles and summarizes what changed.
 5. **Render** — assembles a dated Markdown digest, grouped by topic.
-6. **Publish** — saves `output/<date>.md` and creates a Notion child page (newest on top).
+6. **Publish** — saves `output/<date>.md` and creates a Notion child page titled with the date (newest on top).
 
 ## Topics tracked
 

@@ -311,14 +311,17 @@ function boldLinkSegment(t, url) {
  * De-dupes any existing page with the same title first.
  * @returns {Promise<object|null>} created page (or null if skipped)
  */
-export async function publishDigest({ markdown, title, parentPageId, token }) {
-  // De-dup existing pages with the same title.
+export async function publishDigest({ markdown, title, parentPageId, token, legacyTitles = [] }) {
+  // De-dup existing pages with the same title (including the pre-date-only
+  // titles, so the first run after the switch does not leave both versions).
+  const dedupeTitles = new Set([title, ...legacyTitles]);
   try {
     const children = await listChildBlocks(parentPageId, token);
-    const dupes = children.filter(b => b.type === 'child_page' && childPageTitle(b) === title);
+    const dupes = children.filter(b => b.type === 'child_page' && dedupeTitles.has(childPageTitle(b)));
     for (const dup of dupes) {
+      const dupTitle = childPageTitle(dup);
       await archiveBlock(dup.id, token);
-      console.log(`   🗑️  Archived existing page "${title}"`);
+      console.log(`   🗑️  Archived existing page "${dupTitle}"`);
     }
   } catch (err) {
     console.log(`   ⚠️  Dedup skipped: ${err.message}`);

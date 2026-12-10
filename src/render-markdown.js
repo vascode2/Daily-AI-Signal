@@ -94,7 +94,7 @@ export function buildDigest({ date, sections, stats, lead }) {
   const lang = (process.env.DIGEST_LANGUAGE || 'en').toLowerCase();
   const isKorean = lang.startsWith('ko');
   const lines = [];
-  lines.push(isKorean ? `# 🤖 데일리 AI 시그널 — ${date}` : `# 🤖 Daily AI Signal — ${date}`);
+  lines.push(`# ${date}`);
   lines.push('');
 
   // Source breakdown line.

@@ -24,7 +24,7 @@ import * as x from './collectors/x.js';
 import { filterAndGroup } from './filter.js';
 import { summarizeGroups, summarizeArticles } from './summarize.js';
 import { buildDigest, buildArticlesSection, saveDigest, digestDate } from './render-markdown.js';
-import { publishDigest } from './notion.js';
+import { publishDigest, updateParentPageTitle } from './notion.js';
 import { findNewArticles } from './monitors/artificial-analysis.js';
 import { initNotifyState, finishNotifyState } from '../scripts/notify-state.js';
 
@@ -129,14 +129,17 @@ async function main() {
       console.warn('[6/6] NOTION_TOKEN or NOTION_PAGE_ID not set; skipping Notion.');
     } else {
       console.log('[6/6] Publishing to Notion...');
-      const notionTitle = isKorean
-        ? `🤖 데일리 AI 시그널 — ${date}`
-        : `🤖 Daily AI Signal — ${date}`;
+      const rootTitle = process.env.NOTION_ROOT_TITLE || 'Daily AI Signal';
+      await updateParentPageTitle(parentPageId, rootTitle, token);
       const page = await publishDigest({
         markdown,
-        title: notionTitle,
+        title: date,
         parentPageId,
-        token
+        token,
+        legacyTitles: [
+          `🤖 Daily AI Signal — ${date}`,
+          `🤖 데일리 AI 시그널 — ${date}`
+        ]
       });
       if (page?.url) console.log(`  published: ${page.url}`);
     }
