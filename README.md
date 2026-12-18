@@ -197,7 +197,7 @@ This repo includes a scheduled workflow at
 ### Optional GitHub repository variables
 
 - `DIGEST_TIMEZONE` (default: `America/New_York`)
-- `DIGEST_LANGUAGE` (default: `en`)
+- `DIGEST_LANGUAGE` (default: `ko`; set `en` for English)
 - `DIGEST_SKIP_NOTION` (default: `false`)
 - `GEMINI_MODEL`
 - `GEMINI_MODEL_FALLBACKS`

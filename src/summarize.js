@@ -195,39 +195,48 @@ function normalizeMarkdownLinks(text) {
 }
 
 function buildPrompt(topic, posts) {
-  const lang = (process.env.DIGEST_LANGUAGE || 'en').toLowerCase();
+  const lang = (process.env.DIGEST_LANGUAGE || 'ko').toLowerCase();
   const isKorean = lang.startsWith('ko');
   const list = posts
     .map((p, i) => {
-      const body = p.selftext ? `\n   Body: ${p.selftext.slice(0, 400)}` : '';
+      const body = p.selftext ? `\n   Body: ${p.selftext.slice(0, 700)}` : '';
       const origin = p.origin || `r/${p.subreddit}`;
       const engagement = p.score > 0 ? `, ${p.score} points, ${p.numComments} comments` : '';
       return `${i + 1}. (${origin}${engagement})\n   Title: ${p.title}${body}\n   Link: ${p.permalink}`;
     })
     .join('\n\n');
 
-  return `You are an AI-signal curator writing a daily digest for a technical engineer.
+  return `You are an AI-signal curator writing a daily digest for a smart NON-engineer
+who is curious about how real people use AI in everyday life, work, and side projects.
 Topic: "${topic}"
 
 Below are posts already filtered to this topic, gathered from multiple sources
-(e.g. Reddit, Hacker News, and X/Twitter). Write a concise, high-signal Markdown section.
+(e.g. Reddit, Hacker News, and X/Twitter). Write a short, easy-to-read Markdown section.
 
 Rules:
-- Start with ONE short sentence (plain text, no heading) summarizing the theme of this topic today.
+- Start with ONE short sentence (plain text, no heading) on today's theme for this topic.
 - Then a Markdown bullet list, one bullet per post, in this exact format:
-  - **[<short punchy title>](<link>)** — 1-2 sentences on the key insight and why it is practically useful. (<source>)
-- The <source> tag MUST be included at the END of each bullet, exactly as provided (e.g. "r/LocalLLaMA", "Hacker News", "X/@OpenAI").
-- Keep it factual and specific. No hype, no filler, no emojis.
+  - **[<short plain title>](<link>)** — 1-2 sentences: WHO used AI to do WHAT, and what came out of it (the result, time saved, money made, or lesson). (<source>)
+- Focus on real use cases and stories: what was built, how it is used, what the outcome was.
+  If the post is a news item, say what changed and what it means for an ordinary user.
+- Write in plain everyday language. Avoid jargon (quantization, VRAM, tokens/s, GGUF, RAG,
+  embeddings, benchmarks...). If a technical term is unavoidable, explain it in a few
+  words in parentheses. Never explain how the code or model works internally.
+- SKIP posts that are purely technical (hardware tuning, model internals, debugging,
+  benchmark numbers) with no real-world story. Fewer bullets is better than padding.
+- The <source> tag MUST be included at the END of each bullet, exactly as provided
+  (e.g. "r/LocalLLaMA", "Hacker News", "X/@OpenAI").
+- Keep it factual. Use only what the post says; do not invent results or numbers.
+  No hype, no filler, no emojis.
 - Do NOT add a topic heading (it is added by the renderer).
-- Skip low-value posts instead of padding.
-- Output language: ${isKorean ? 'Korean (한국어)' : 'English'}.
+- Output language: ${isKorean ? 'Korean (한국어), natural spoken-style written Korean; keep product names like ChatGPT or Claude in English' : 'English'}.
 
 Posts:
 ${list}`;
 }
 
 function fallbackSection(posts) {
-  const lang = (process.env.DIGEST_LANGUAGE || 'en').toLowerCase();
+  const lang = (process.env.DIGEST_LANGUAGE || 'ko').toLowerCase();
   const isKorean = lang.startsWith('ko');
   const intro = isKorean
     ? 'AI 요약을 생성하지 못해, 이 토픽의 상위 포스트를 표시합니다.'
@@ -293,7 +302,7 @@ export async function summarizeGroups(groups, date) {
  * matters, not to restate the headline.
  */
 function buildArticlesPrompt(articles) {
-  const lang = (process.env.DIGEST_LANGUAGE || 'en').toLowerCase();
+  const lang = (process.env.DIGEST_LANGUAGE || 'ko').toLowerCase();
   const isKorean = lang.startsWith('ko');
 
   const blocks = articles
@@ -306,21 +315,23 @@ function buildArticlesPrompt(articles) {
     })
     .join('\n\n');
 
-  return `You are an AI-industry analyst. Artificial Analysis (an independent AI
-benchmarking site) published the following ${articles.length} article(s).
+  return `You are an AI news explainer. Artificial Analysis (an independent site that
+compares AI models) published the following ${articles.length} article(s).
 
-Write a short briefing for an engineer who follows model releases and benchmarks.
+Write a short briefing for a smart NON-engineer who wants to know what these
+news items mean in practice: which AI got better, cheaper, or faster, and
+whether it changes what ordinary people can do with AI.
 
 Rules:
 - Output ONLY a Markdown list, one item per article, in this exact shape:
-  - **[<article title>](<link>)** — <1-2 sentences: what is new and the concrete
-    numbers or findings that matter>
-    - **Why it matters:** <one sentence on the practical implication>
-- Keep the article titles and links exactly as given.
-- Use only facts present below. Never invent benchmark scores, prices, or dates.
-- Prefer concrete figures (index scores, cost, speed) over adjectives.
+  - **[<plain-language title>](<link>)** — <1-2 sentences: what happened, in everyday words>
+    - **쉽게 말해:** <one sentence on what this means for someone who just uses AI tools>
+- Keep the links exactly as given. You may translate the title into plain language.
+- Avoid jargon and raw scores (Elo, index points, parameters, tokens). If a number
+  helps, give it with a comparison anyone understands ("10점 높아짐" -> "이전 버전보다 확실히 똑똑해짐").
+- Use only facts present below. Never invent scores, prices, or dates.
 - No headings, no preamble, no emojis.
-- Output language: ${isKorean ? 'Korean (한국어)' : 'English'}.
+- Output language: ${isKorean ? 'Korean (한국어), natural spoken-style written Korean; keep product names in English' : 'English'}.
 
 Articles:
 ${blocks}`;

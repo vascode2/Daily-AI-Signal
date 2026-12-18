@@ -44,11 +44,12 @@ test('X fixture posts flow through filterAndGroup into topics', async () => {
     assert.ok(Array.isArray(p.topics) && p.topics.length > 0);
   }
 
-  // Sanity: the "Local LLMs" topic should be represented by the fixture.
+  // Sanity: every group must be one of the configured topics.
+  const known = topicsConfig.topics.map(t => t.name);
   const topicNames = groups.map(g => g.topic);
   assert.ok(
-    topicNames.includes('Local LLMs') || topicNames.includes('AI Coding Tools'),
-    `expected known topics, got: ${topicNames.join(', ')}`
+    topicNames.every(n => known.includes(n)),
+    `expected configured topics, got: ${topicNames.join(', ')}`
   );
 });
 
@@ -205,4 +206,30 @@ test('a high-volume source cannot crowd out a low-volume one', () => {
     counts.reddit >= 4,
     `the larger source is still well represented, got ${JSON.stringify(counts)}`
   );
+});
+
+/**
+ * The reader wants real-world stories, not model internals. A "how I used AI"
+ * post must outrank a quantization/VRAM post with the same engagement, and a
+ * topic's own `max` must cap how many technical posts show up.
+ */
+test('use-case posts outrank technical posts; per-topic max applies', () => {
+  const mk = (id, title) => ({
+    source: 'reddit', id, title, url: 'u', permalink: 'u', score: 100, numComments: 30,
+    metricsKnown: true, origin: 'r/x', author: 'a', selftext: '', created: 0
+  });
+  const topicsConfig = {
+    maxPostsPerTopic: 5,
+    topics: [{ name: 'All', max: 2, keywords: ['ai'] }]
+  };
+  const picked = filterAndGroup(
+    [
+      mk('t1', 'ai gguf quantization vram benchmark tok/s'),
+      mk('t2', 'ai llama.cpp cuda kernel inference'),
+      mk('u1', 'I built an ai app for my dad and it saved me hours')
+    ],
+    topicsConfig
+  )[0].posts;
+  assert.equal(picked.length, 2, 'topic max caps the group');
+  assert.equal(picked[0].id, 'u1', 'the use-case story leads');
 });

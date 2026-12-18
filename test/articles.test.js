@@ -26,6 +26,9 @@ import { markdownToNotionBlocks } from '../src/notion.js';
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(__dirname, '..');
 
+// Tests assert English strings; the shipped default is Korean.
+process.env.DIGEST_LANGUAGE = 'en';
+
 const loadFixture = name => readFile(join(ROOT, 'test/fixtures', name), 'utf-8');
 
 test('parseIndex keeps article slugs and drops assets and build chunks', async () => {
@@ -254,4 +257,15 @@ test('ordered lists stay contiguous so Notion does not restart numbering', () =>
     ['numbered_list_item', 'numbered_list_item', 'numbered_list_item'],
     'nothing may be interleaved between numbered entries'
   );
+});
+
+test('Korean is the default digest language', () => {
+  const prev = process.env.DIGEST_LANGUAGE;
+  delete process.env.DIGEST_LANGUAGE;
+  try {
+    const block = buildArticlesSection({ result: { articles: [], lookbackDays: 1, url: 'https://x' }, section: '' });
+    assert.match(block, /새 글/);
+  } finally {
+    process.env.DIGEST_LANGUAGE = prev;
+  }
 });

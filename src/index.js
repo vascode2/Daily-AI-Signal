@@ -47,7 +47,7 @@ async function main() {
     process.argv.includes('--skip-notion') || truthy(process.env.DIGEST_SKIP_NOTION);
   const skipArticles =
     process.argv.includes('--skip-articles') || truthy(process.env.DIGEST_SKIP_ARTICLES);
-  const lang = (process.env.DIGEST_LANGUAGE || 'en').toLowerCase();
+  const lang = (process.env.DIGEST_LANGUAGE || 'ko').toLowerCase();
   const isKorean = lang.startsWith('ko');
 
   const sources = await loadJson('config/sources.json');

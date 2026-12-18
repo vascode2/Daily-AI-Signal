@@ -98,7 +98,7 @@ jobs:
             echo "XAI_REQUEST_TIMEOUT_MS=${XAI_REQUEST_TIMEOUT_MS:-120000}"
 
             echo "DIGEST_TIMEZONE=${DIGEST_TIMEZONE:-America/New_York}"
-            echo "DIGEST_LANGUAGE=${DIGEST_LANGUAGE:-en}"
+            echo "DIGEST_LANGUAGE=${DIGEST_LANGUAGE:-ko}"
 
             echo "ARTICLES_LOOKBACK_DAYS=${ARTICLES_LOOKBACK_DAYS:-1}"
             echo "DIGEST_SKIP_ARTICLES=${DIGEST_SKIP_ARTICLES:-false}"

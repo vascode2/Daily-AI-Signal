@@ -14,8 +14,23 @@
 /** Words that hint at practical, hands-on value. */
 const PRACTICAL_HINTS = [
   'how to', 'guide', 'tutorial', 'built', 'i made', 'i built', 'open source',
-  'open-source', 'released', 'benchmark', 'comparison', 'workflow', 'setup',
+  'open-source', 'released', 'comparison', 'workflow', 'setup',
   'tip', 'lesson', 'demo', 'example', 'template', 'free'
+];
+
+/** Real-world stories (who built/used what, with what result) outrank tech talk. */
+const USE_CASE_HINTS = [
+  'i built', 'i made', 'i created', 'how i', 'i use', 'my first', 'launched',
+  'saved me', 'saves me', 'customers', 'revenue', 'case study', 'in production',
+  'real world', 'real-world', 'for my', 'my wife', 'my dad', 'my kids', 'my team',
+  'show hn'
+];
+
+/** Implementation-level jargon: useful to engineers, a slog for everyone else. */
+const TECH_HINTS = [
+  'quantiz', 'gguf', 'vram', 'benchmark', 'perplexity', 'cuda', 'kernel', 'tok/s',
+  'tokens/s', 'llama.cpp', 'arxiv', 'transformer', 'attention', 'lora', 'inference',
+  'fine-tun', 'weights', 'parameters'
 ];
 
 /** Words that usually signal low-signal / noise for an engineering audience. */
@@ -76,12 +91,20 @@ function usefulnessScore(post, unknownPopularity = 0) {
     (acc, hint) => (text.includes(hint) ? acc + 3 : acc),
     0
   );
+  const useCase = USE_CASE_HINTS.reduce(
+    (acc, hint) => (text.includes(hint) ? acc + 5 : acc),
+    0
+  );
+  const tech = TECH_HINTS.reduce(
+    (acc, hint) => (text.includes(hint) ? acc - 4 : acc),
+    0
+  );
   const noise = NOISE_HINTS.reduce(
     (acc, hint) => (text.includes(hint) ? acc - 6 : acc),
     0
   );
 
-  return Math.round(popularity + hasBody + practical + noise);
+  return Math.round(popularity + hasBody + practical + useCase + tech + noise);
 }
 
 /**
@@ -154,7 +177,7 @@ export function filterAndGroup(posts, topicsConfig) {
       if (usedIds.has(p.id)) continue;
       picked.push(p);
       usedIds.add(p.id);
-      if (picked.length >= maxPerTopic) break;
+      if (picked.length >= (topic.max || maxPerTopic)) break;
     }
 
     if (picked.length > 0) {

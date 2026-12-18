@@ -2,40 +2,39 @@
   "maxPostsPerTopic": 5,
   "topics": [
     {
-      "name": "Local LLMs",
-      "keywords": ["local llm", "local model", "ollama", "llama.cpp", "gguf", "quantization", "quantized", "vllm", "lm studio", "on-device", "run locally", "self-hosted model"]
+      "name": "🛠 AI로 만들어 본 것들",
+      "max": 7,
+      "keywords": ["i built", "i made", "i created", "built a", "built an", "made a", "my first app", "show hn", "launched", "side project", "weekend project", "just shipped", "i turned", "open sourced", "open-sourced", "showcase", "demo"]
     },
     {
-      "name": "Open-Source Models",
-      "keywords": ["open source", "open-source", "open weight", "hugging face", "huggingface", "mistral", "llama 3", "llama-3", "phi-", "gemma", "qwen", "deepseek", "fine-tune", "finetune", "fine tuning", "lora"]
+      "name": "💼 일상·업무에서 AI 쓰기",
+      "max": 6,
+      "keywords": ["use case", "how i use", "i use ", "my workflow", "saved me", "saves me", "automated my", "replaced", "at work", "for work", "my job", "small business", "personal assistant", "second brain", "productivity", "meeting", "spreadsheet", "chatgpt", "learning", "teacher", "student"]
     },
     {
-      "name": "AI Coding Tools",
-      "keywords": ["cursor", "claude code", "codex", "copilot", "aider", "continue.dev", "cody", "windsurf", "ai coding", "code generation", "code assistant", "pair programming", "vibe coding"]
+      "name": "💰 부업·비즈니스 아이디어",
+      "max": 4,
+      "keywords": ["saas", "revenue", "mrr", "monetize", "monetization", "startup", "business idea", "paying customer", "first customer", "income", "freelanc", "clients", "side hustle", "business"]
     },
     {
-      "name": "AI Agents",
-      "keywords": ["agent", "agentic", "multi-agent", "autonomous", "tool use", "tool-use", "function calling", "mcp", "model context protocol", "langchain", "langgraph", "crewai", "autogen", "orchestrator"]
+      "name": "🤖 에이전트·자동화 사례",
+      "max": 5,
+      "keywords": ["agent", "agentic", "automation", "automate", "workflow", "n8n", "make.com", "zapier", "no-code", "nocode", "low-code", "mcp", "scheduled", "webhook"]
     },
     {
-      "name": "AI Automation",
-      "keywords": ["automation", "automate", "workflow", "n8n", "make.com", "zapier", "pipeline", "orchestration", "batch processing", "scheduled", "integromat", "no-code", "nocode", "low-code", "lowcode", "webhook", "api integration", "trigger", "connect apps", "airtable"]
+      "name": "⌨️ AI 코딩·바이브코딩",
+      "max": 5,
+      "keywords": ["cursor", "claude code", "codex", "copilot", "windsurf", "ai coding", "vibe coding", "vibecoding", "vibe code", "code assistant"]
     },
     {
-      "name": "AI App Development",
-      "keywords": ["ai app", "rag", "retrieval augmented", "retrieval-augmented", "embedding", "vector db", "vector database", "chatbot", "ai api", "sdk", "framework", "prompt template", "structured output"]
+      "name": "📰 AI 업계 소식",
+      "max": 4,
+      "keywords": ["announce", "launch", "release", "openai", "anthropic", "google", "gemini", "claude", "gpt-5", "new model", "acquire", "funding", "lawsuit", "regulation", "layoff"]
     },
     {
-      "name": "AI Productivity & Business",
-      "keywords": ["productivity", "side project", "saas", "monetize", "monetization", "startup", "business idea", "use case", "prompt engineering", "workflow", "revenue", "chatgpt", "gpt-4", "gpt-5", "openai api", "assistants api"]
-    },
-    {
-      "name": "AI Hardware & Edge",
-      "keywords": ["hardware", "edge ai", "edge inference", "on-device", "npu", "tpu", "inference speed", "apple silicon", "m1", "m2", "m3", "m4", "nvidia", "gpu", "vram", "acceleration", "raspberry pi", "jetson"]
-    },
-    {
-      "name": "Practical AI Tools",
-      "keywords": ["tool", "utility", "cli tool", "extension", "plugin", "open sourced", "released", "built a", "i made", "showcase", "demo", "practical", "developer tool", "vibecoding", "vibe code", "claude code", "codex cli", "open-sourced"]
+      "name": "🔧 모델·하드웨어 (기술 소식)",
+      "max": 2,
+      "keywords": ["local llm", "local model", "ollama", "llama.cpp", "gguf", "quantiz", "vllm", "lm studio", "on-device", "run locally", "open source", "open-source", "open weight", "hugging face", "huggingface", "qwen", "deepseek", "gemma", "mistral", "fine-tun", "nvidia", "gpu", "vram", "apple silicon", "raspberry pi", "edge ai"]
     }
   ]
 }

@@ -26,7 +26,7 @@ export function digestDate(timezone) {
  * @returns {string} markdown ('' when the monitor produced nothing at all)
  */
 export function buildArticlesSection({ result, section, includeHeading = true }) {
-  const lang = (process.env.DIGEST_LANGUAGE || 'en').toLowerCase();
+  const lang = (process.env.DIGEST_LANGUAGE || 'ko').toLowerCase();
   const isKorean = lang.startsWith('ko');
   if (!result) return '';
 
@@ -91,7 +91,7 @@ function buildArticleFallbackList(articles) {
  * @returns {string} markdown
  */
 export function buildDigest({ date, sections, stats, lead }) {
-  const lang = (process.env.DIGEST_LANGUAGE || 'en').toLowerCase();
+  const lang = (process.env.DIGEST_LANGUAGE || 'ko').toLowerCase();
   const isKorean = lang.startsWith('ko');
   const lines = [];
   lines.push(`# ${date}`);
