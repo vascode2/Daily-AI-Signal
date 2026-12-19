@@ -72,6 +72,7 @@ config/sources.json   # source config (subreddits, sort, limits, minScore)
 config/topics.json    # topics + keywords + maxPostsPerTopic
 config/articles.json  # Artificial Analysis monitor: base URL, lookback, fetch caps
 src/collectors/reddit.js  # exports async collect(config) -> normalized posts
+src/collectors/rss.js     # blogs/newsletters (RSS/Atom); feeds may pin a topic via `topic`
 src/monitors/artificial-analysis.js
                       # findNewArticles(config) -> articles published in the window
 src/filter.js         # filterAndGroup(posts, topicsConfig) -> [{topic, posts}]

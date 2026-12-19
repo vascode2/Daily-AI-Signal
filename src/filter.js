@@ -40,6 +40,11 @@ const NOISE_HINTS = [
 ];
 
 function matchTopics(post, topics) {
+  // A feed can pin its posts to one topic (e.g. an investing newsletter), which
+  // keeps them out of keyword-matched sections that would misframe them.
+  if (post.topicHint && topics.some(t => t.name === post.topicHint)) {
+    return [post.topicHint];
+  }
   const text = `${post.title} ${post.selftext}`.toLowerCase();
   const matched = [];
   for (const topic of topics) {
@@ -181,7 +186,7 @@ export function filterAndGroup(posts, topicsConfig) {
     }
 
     if (picked.length > 0) {
-      groups.push({ topic: topic.name, posts: picked });
+      groups.push({ topic: topic.name, posts: picked, note: topic.prompt });
     }
   }
 

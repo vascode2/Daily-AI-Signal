@@ -194,7 +194,7 @@ function normalizeMarkdownLinks(text) {
     .replace(/\*\*\[([^\]]+)\]\s*\n\s*\((https?:\/\/[^)]+)\)\*\*/g, '**[$1]($2)**');
 }
 
-function buildPrompt(topic, posts) {
+function buildPrompt(topic, posts, note) {
   const lang = (process.env.DIGEST_LANGUAGE || 'ko').toLowerCase();
   const isKorean = lang.startsWith('ko');
   const list = posts
@@ -228,7 +228,7 @@ Rules:
   (e.g. "r/LocalLLaMA", "Hacker News", "X/@OpenAI").
 - Keep it factual. Use only what the post says; do not invent results or numbers.
   No hype, no filler, no emojis.
-- Do NOT add a topic heading (it is added by the renderer).
+- Do NOT add a topic heading (it is added by the renderer).${note ? `\n- Topic-specific guidance: ${note}` : ''}
 - Output language: ${isKorean ? 'Korean (한국어), natural spoken-style written Korean; keep product names like ChatGPT or Claude in English' : 'English'}.
 
 Posts:
@@ -273,7 +273,7 @@ export async function summarizeGroups(groups, date) {
   for (const g of groups) {
     try {
       const section = await generateWithFallback(
-        buildPrompt(g.topic, g.posts),
+        buildPrompt(g.topic, g.posts, g.note),
         apiKey,
         timeoutMs,
         g.topic

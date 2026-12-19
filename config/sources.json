@@ -21,7 +21,9 @@
       "ClaudeCode",
       "vibecoding",
       "automation",
-      "n8n"
+      "n8n",
+      "ChatGPTPro",
+      "AI_Agents"
     ]
   },
   "hackernews": {
@@ -51,6 +53,55 @@
       "claude code",
       "copilot",
       "ai agent"
+    ]
+  },
+  "rss": {
+    "enabled": true,
+    "hoursBack": 30,
+    "maxPerFeed": 3,
+    "bodyChars": 1500,
+    "feeds": [
+      {
+        "name": "Ethan Mollick (One Useful Thing)",
+        "url": "https://www.oneusefulthing.org/feed",
+        "topic": "💼 일상·업무에서 AI 쓰기"
+      },
+      {
+        "name": "Simon Willison",
+        "url": "https://simonwillison.net/atom/everything/",
+        "topic": "⌨️ AI 코딩·바이브코딩",
+        "maxPerFeed": 2
+      },
+      {
+        "name": "The Verge AI",
+        "url": "https://www.theverge.com/rss/ai-artificial-intelligence/index.xml",
+        "topic": "📰 AI 업계 소식"
+      },
+      {
+        "name": "Financial Times AI",
+        "url": "https://www.ft.com/artificial-intelligence?format=rss",
+        "topic": "📰 AI 업계 소식"
+      },
+      {
+        "name": "SemiAnalysis",
+        "url": "https://newsletter.semianalysis.com/feed",
+        "topic": "📈 AI 산업·투자 시각"
+      },
+      {
+        "name": "Clouded Judgement",
+        "url": "https://cloudedjudgement.substack.com/feed",
+        "topic": "📈 AI 산업·투자 시각"
+      },
+      {
+        "name": "Damodaran (Musings on Markets)",
+        "url": "https://aswathdamodaran.substack.com/feed",
+        "topic": "📈 AI 산업·투자 시각"
+      },
+      {
+        "name": "Stratechery",
+        "url": "https://stratechery.com/feed/",
+        "topic": "📈 AI 산업·투자 시각"
+      }
     ]
   }
 }

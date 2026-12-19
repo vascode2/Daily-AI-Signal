@@ -2,6 +2,12 @@
   "maxPostsPerTopic": 5,
   "topics": [
     {
+      "name": "🌍 다양한 분야의 AI 활용",
+      "max": 5,
+      "prompt": "Focus on people OUTSIDE software engineering (teachers, doctors, lawyers, designers, marketers, small-business owners, artists, students...). Say what their job is, how AI changed their work, and the result.",
+      "keywords": ["teacher", "student", "classroom", "school", "nurse", "doctor", "patient", "healthcare", "medical", "lawyer", "legal", "designer", "marketing", "farmer", "artist", "musician", "writer", "author", "accountant", "real estate", "restaurant", "retail", "small business", "non-technical", "non-coder", "no coding experience", "my grandma", "my mom", "my dad"]
+    },
+    {
       "name": "🛠 AI로 만들어 본 것들",
       "max": 7,
       "keywords": ["i built", "i made", "i created", "built a", "built an", "made a", "my first app", "show hn", "launched", "side project", "weekend project", "just shipped", "i turned", "open sourced", "open-sourced", "showcase", "demo"]
@@ -9,7 +15,7 @@
     {
       "name": "💼 일상·업무에서 AI 쓰기",
       "max": 6,
-      "keywords": ["use case", "how i use", "i use ", "my workflow", "saved me", "saves me", "automated my", "replaced", "at work", "for work", "my job", "small business", "personal assistant", "second brain", "productivity", "meeting", "spreadsheet", "chatgpt", "learning", "teacher", "student"]
+      "keywords": ["use case", "how i use", "i use ", "my workflow", "saved me", "saves me", "automated my", "replaced", "at work", "for work", "my job", "small business", "personal assistant", "second brain", "productivity", "meeting", "spreadsheet", "chatgpt"]
     },
     {
       "name": "💰 부업·비즈니스 아이디어",
@@ -30,6 +36,12 @@
       "name": "📰 AI 업계 소식",
       "max": 4,
       "keywords": ["announce", "launch", "release", "openai", "anthropic", "google", "gemini", "claude", "gpt-5", "new model", "acquire", "funding", "lawsuit", "regulation", "layoff"]
+    },
+    {
+      "name": "📈 AI 산업·투자 시각",
+      "max": 3,
+      "prompt": "This is business/market analysis. In plain language explain what changed in the AI industry, which kinds of companies benefit or pay the cost, and what it means as a trend. Do not give investment advice; skip pure stock-price chatter.",
+      "keywords": []
     },
     {
       "name": "🔧 모델·하드웨어 (기술 소식)",
