@@ -72,6 +72,8 @@ config/sources.json   # source config (subreddits, sort, limits, minScore)
 config/topics.json    # topics + keywords + maxPostsPerTopic
 config/articles.json  # Artificial Analysis monitor: base URL, lookback, fetch caps
 src/collectors/reddit.js  # exports async collect(config) -> normalized posts
+                          # no Reddit creds -> Arctic Shift archive (anonymous RSS is dead);
+                          # window ends archiveLagHours ago so scores are real
 src/collectors/rss.js     # blogs/newsletters (RSS/Atom); feeds may pin a topic via `topic`
 src/monitors/artificial-analysis.js
                       # findNewArticles(config) -> articles published in the window

@@ -14,7 +14,7 @@ import { dirname, join } from 'node:path';
 
 import { collect } from '../src/collectors/x.js';
 import { filterAndGroup } from '../src/filter.js';
-import { parseAtom } from '../src/collectors/reddit.js';
+import { parseAtom, normalizeArchivePost } from '../src/collectors/reddit.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(__dirname, '..');
@@ -263,4 +263,18 @@ test('Reddit RSS link posts keep the external URL and no markup', () => {
   assert.equal(p.url, 'https://news.example.com/scribe?a=1&b=2');
   assert.equal(p.permalink, 'https://www.reddit.com/r/artificial/comments/abc/x/');
   assert.ok(!/[<>]|submitted by|\[link\]/.test(p.selftext), `clean selftext, got: ${p.selftext}`);
+});
+
+test('archive posts normalize to the source contract', () => {
+  const link = normalizeArchivePost({
+    id: 'a1', title: 'Nurses &amp; AI', permalink: '/r/x/comments/a1/n/', url: 'https://news.example/n',
+    is_self: false, score: 120, num_comments: 30, subreddit: 'x', author: 'u', selftext: '[removed]', created_utc: 10
+  }, 'x');
+  assert.equal(link.title, 'Nurses & AI');
+  assert.equal(link.url, 'https://news.example/n');
+  assert.equal(link.permalink, 'https://www.reddit.com/r/x/comments/a1/n/');
+  assert.equal(link.selftext, '');
+  assert.equal(link.metricsKnown, true);
+  const self = normalizeArchivePost({ id: 'b', title: 't', permalink: '/r/x/comments/b/t/', url: 'https://www.reddit.com/r/x/comments/b/t/', is_self: true, selftext: 'body' }, 'x');
+  assert.equal(self.url, self.permalink);
 });

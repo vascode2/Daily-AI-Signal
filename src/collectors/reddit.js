@@ -5,10 +5,12 @@
  * array of post objects. New sources (X, GitHub, RSS, ...) implement the same
  * contract and shape, so `src/index.js` treats them uniformly.
  *
- * Two access modes (Reddit blocks anonymous JSON, so we adapt):
+ * Access modes (Reddit blocks anonymous JSON, so we adapt):
  *   1. OAuth  — used when REDDIT_CLIENT_ID + REDDIT_CLIENT_SECRET are set.
  *               Reliable, includes score / comment counts / selftext.
- *   2. RSS    — no credentials needed (public Atom feed). Limited: no score or
+ *   2. Archive — default without credentials: the Arctic Shift public archive
+ *               (see fetchSubredditArchive). Full posts with real scores.
+ *   3. RSS    — legacy (anonymousMode: "rss"); Reddit now answers 404. No credentials needed (public Atom feed). Limited: no score or
  *               comment counts, but the feed is already sorted by "top of day",
  *               so feed order is used as the ranking signal.
  *
@@ -193,6 +195,95 @@ async function fetchSubredditRss(subreddit, { sort, timeWindow, limit, retries, 
   throw new Error(`HTTP 429 for r/${subreddit} (rss, exhausted retries)`);
 }
 
+// ── Archive mode (Arctic Shift) ──────────────────────────────────
+//
+// Reddit closed both anonymous RSS (404 for every subreddit) and self-service
+// API apps. Arctic Shift (https://arctic-shift.photon-reddit.com) is a free,
+// public Reddit archive that needs no key and serves full posts: text, the
+// external link, score and comment count.
+//
+// The catch is that it records a post minutes after it is created (score 1)
+// and refreshes the score only a day or two later. So the window ends
+// `lagHours` ago: the digest shows posts once their scores are real, and each
+// post falls in exactly one daily window.
+
+const ARCHIVE_API = 'https://arctic-shift.photon-reddit.com/api/posts/search';
+
+export function normalizeArchivePost(d, subreddit) {
+  const permalink = `https://www.reddit.com${d.permalink}`;
+  const selftext = /^\[(removed|deleted)\]$/.test(d.selftext || '') ? '' : d.selftext || '';
+  return {
+    source: SOURCE,
+    id: `${SOURCE}:${d.id}`,
+    title: decodeAllEntities(d.title || '').trim(),
+    url: d.is_self || !d.url ? permalink : d.url,
+    permalink,
+    score: d.score || 0,
+    numComments: d.num_comments || 0,
+    metricsKnown: true,
+    subreddit: d.subreddit || subreddit,
+    origin: `r/${d.subreddit || subreddit}`,
+    author: d.author || 'unknown',
+    selftext: decodeAllEntities(selftext).slice(0, 1200),
+    created: d.created_utc || 0
+  };
+}
+
+async function fetchSubredditArchive(subreddit, { limit, minScore = 0, lagHours = 36, maxPages = 60 }) {
+  const lookbackDays = Number(process.env.DIGEST_LOOKBACK_DAYS) || 1;
+  const end = Math.floor(Date.now() / 1000) - lagHours * 3600;
+  let after = end - lookbackDays * 86400;
+  const posts = [];
+
+  // The API returns at most 100 posts per call, oldest first: page forward
+  // from the last timestamp seen until the window is covered.
+  for (let page = 0; page < maxPages; page++) {
+    const params = new URLSearchParams({
+      subreddit,
+      after: String(after),
+      before: String(end),
+      limit: '100',
+      sort: 'asc'
+    });
+    // The archive answers 422 when a query times out on its side, and 429/5xx
+    // under load. Those pass on a retry; anything else is a real failure.
+    // Network errors and timeouts are retried the same way.
+    let res;
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      try {
+        res = await fetch(`${ARCHIVE_API}?${params}`, {
+          headers: { 'User-Agent': USER_AGENT, Accept: 'application/json' },
+          signal: AbortSignal.timeout(30000)
+        });
+        if (res.ok || ![422, 429, 500, 502, 503, 504].includes(res.status)) break;
+      } catch (err) {
+        if (attempt === 3) throw new Error(`r/${subreddit} (archive): ${err.message}`);
+      }
+      await sleep(2000 * attempt);
+    }
+    if (!res.ok) throw new Error(`HTTP ${res.status} for r/${subreddit} (archive)`);
+    const json = await res.json();
+    if (json.error) throw new Error(`archive error for r/${subreddit}: ${json.error}`);
+    const rows = json.data || [];
+    posts.push(...rows);
+    if (rows.length < 100) break;
+    if (page === maxPages - 1) {
+      console.warn(`[${SOURCE}] r/${subreddit}: stopped after ${maxPages * 100} posts; later posts in the window were not read.`);
+    }
+    after = rows.at(-1).created_utc;
+    await sleep(300);
+  }
+
+  const seen = new Set();
+  return posts
+    .filter(d => d && !d.over_18 && !d.stickied && !d.removed_by_category && d.title)
+    .filter(d => (seen.has(d.id) ? false : seen.add(d.id)))
+    .filter(d => (d.score || 0) >= minScore)
+    .sort((a, b) => (b.score || 0) - (a.score || 0))
+    .slice(0, limit)
+    .map(d => normalizeArchivePost(d, subreddit));
+}
+
 /** True when Reddit OAuth credentials are configured (richer data, no throttling). */
 function hasOAuth() {
   return Boolean(process.env.REDDIT_CLIENT_ID && process.env.REDDIT_CLIENT_SECRET);
@@ -239,8 +330,17 @@ export async function collect(config) {
   const cutoff = lookbackDays > 1 ? Math.floor(Date.now() / 1000) - lookbackDays * 86400 : 0;
 
   const useOAuth = hasOAuth();
-  const fetchOne = useOAuth ? fetchSubredditOAuth : fetchSubredditRss;
-  console.log(`[${SOURCE}] mode: ${useOAuth ? 'OAuth (JSON)' : 'RSS (no auth, limited data)'}`);
+  // Without credentials, the archive is the default: Reddit's anonymous RSS
+  // now answers 404. `anonymousMode: "rss"` keeps the old path available.
+  const useArchive = !useOAuth && (config.anonymousMode || 'archive') === 'archive';
+  const fetchOne = useOAuth
+    ? fetchSubredditOAuth
+    : useArchive
+      ? (sub, opts) => fetchSubredditArchive(sub, { ...opts, minScore, lagHours: config.archiveLagHours })
+      : fetchSubredditRss;
+  console.log(
+    `[${SOURCE}] mode: ${useOAuth ? 'OAuth (JSON)' : useArchive ? 'Arctic Shift archive' : 'RSS (no auth, limited data)'}`
+  );
 
   // Space anonymous RSS requests out (with jitter) to avoid Reddit rate limits.
   // Measured behaviour: anonymous RSS allows roughly one request per ~30s per IP,
@@ -249,7 +349,9 @@ export async function collect(config) {
   // needs none of this.
   const gapMs =
     delayMs ??
-    (useOAuth
+    (useArchive
+      ? Number(config.archiveDelayMs ?? 500)
+      : useOAuth
       ? Number(process.env.REDDIT_DELAY_MS || 600)
       : Number(process.env.REDDIT_DELAY_MS || 30000));
   // 0 (or a negative value) means "never stop early". Anonymous RSS 429s are a
@@ -262,7 +364,7 @@ export async function collect(config) {
   // per run. Shuffle the order so coverage rotates across daily runs instead of
   // always favoring the first few in the list.
   const order = [...subreddits];
-  if (!useOAuth) {
+  if (!useOAuth && !useArchive) {
     for (let i = order.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
       [order[i], order[j]] = [order[j], order[i]];
@@ -287,7 +389,8 @@ export async function collect(config) {
       // Reddit's "week"/"month" listings are wider than a 2-6 day digest, so
       // posts are also cut to the exact lookback window.
       const kept = posts.filter(
-        p => (p.score === 0 || p.score >= minScore) && (!cutoff || !p.created || p.created >= cutoff)
+        p => (p.score === 0 || p.score >= minScore) &&
+          (useArchive || !cutoff || !p.created || p.created >= cutoff)
       );
       all.push(...kept);
       covered.push(sub);
@@ -301,13 +404,13 @@ export async function collect(config) {
       // Reddit answers 404 for every subreddit when it blocks the caller's IP
       // (GitHub Actions runners, for anonymous RSS). Waiting cannot fix that.
       consecutive404 = /HTTP 404/.test(err.message) ? consecutive404 + 1 : 0;
-      if (!useOAuth && consecutive404 >= 3 && (await isRssBlocked(timeWindow))) {
+      if (!useOAuth && !useArchive && consecutive404 >= 3 && (await isRssBlocked(timeWindow))) {
         console.warn(
           `[${SOURCE}] ${consecutive404} subreddits in a row returned 404: Reddit is blocking anonymous RSS from this IP. Set REDDIT_CLIENT_ID / REDDIT_CLIENT_SECRET to use the API. Skipping Reddit.`
         );
         break;
       }
-      if (!useOAuth && /HTTP 429/.test(err.message)) {
+      if (!useOAuth && !useArchive && /HTTP 429/.test(err.message)) {
         rss429Failures += 1;
         if (max429SubredditFailures > 0 && rss429Failures >= max429SubredditFailures) {
           console.warn(

@@ -1,6 +1,9 @@
 {
   "reddit": {
     "enabled": true,
+    "anonymousMode": "archive",
+    "archiveLagHours": 36,
+    "archiveDelayMs": 500,
     "sort": "top",
     "timeWindow": "day",
     "limitPerSubreddit": 25,
