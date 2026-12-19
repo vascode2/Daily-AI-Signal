@@ -207,7 +207,10 @@ function buildPrompt(topic, posts, note) {
     })
     .join('\n\n');
 
-  return `You are an AI-signal curator writing a daily digest for a smart NON-engineer
+  const langLine = isKorean
+    ? 'Write the ENTIRE output in Korean (한국어), including titles, even though the posts are in English.\n'
+    : '';
+  return `${langLine}You are an AI-signal curator writing a daily digest for a smart NON-engineer
 who is curious about how real people use AI in everyday life, work, and side projects.
 Topic: "${topic}"
 
@@ -235,7 +238,7 @@ Rules:
 - Keep it factual. Use only what the post says; do not invent results or numbers.
   No hype, no filler, no emojis.
 - Do NOT add a topic heading (it is added by the renderer).${note ? `\n- Topic-specific guidance: ${note}` : ''}
-- Output language: ${isKorean ? 'Korean (한국어), natural spoken-style written Korean; keep product names like ChatGPT or Claude in English' : 'English'}.
+- Output language: ${isKorean ? 'Korean (한국어) only, natural written Korean; translate every title and sentence, keep only product and company names (ChatGPT, Claude, OpenAI) in English' : 'English'}.
 
 Posts:
 ${list}`;

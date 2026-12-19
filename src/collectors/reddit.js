@@ -200,6 +200,19 @@ function hasOAuth() {
 
 // ── Public collect() ─────────────────────────────────────────────
 
+/**
+ * A 404 can also mean a private or banned subreddit. Before giving up on
+ * Reddit entirely, check a feed that always exists.
+ */
+async function isRssBlocked(timeWindow) {
+  try {
+    await fetchSubredditRss('popular', { sort: 'top', timeWindow, limit: 1, retries: 0 });
+    return false;
+  } catch (err) {
+    return /HTTP 404/.test(err.message);
+  }
+}
+
 export async function collect(config) {
   if (!config?.enabled) {
     console.log(`[${SOURCE}] disabled in config; skipping.`);
@@ -260,6 +273,7 @@ export async function collect(config) {
   const covered = [];
   const failed = [];
   let rss429Failures = 0;
+  let consecutive404 = 0;
   for (const sub of order) {
     try {
       const posts = await fetchOne(sub, {
@@ -279,10 +293,20 @@ export async function collect(config) {
       covered.push(sub);
       console.log(`[${SOURCE}] r/${sub}: ${kept.length} posts`);
       rss429Failures = 0;
+      consecutive404 = 0;
       await sleep(gapMs + Math.floor(Math.random() * 700));
     } catch (err) {
       failed.push(sub);
       console.error(`[${SOURCE}] r/${sub} failed: ${err.message}`);
+      // Reddit answers 404 for every subreddit when it blocks the caller's IP
+      // (GitHub Actions runners, for anonymous RSS). Waiting cannot fix that.
+      consecutive404 = /HTTP 404/.test(err.message) ? consecutive404 + 1 : 0;
+      if (!useOAuth && consecutive404 >= 3 && (await isRssBlocked(timeWindow))) {
+        console.warn(
+          `[${SOURCE}] ${consecutive404} subreddits in a row returned 404: Reddit is blocking anonymous RSS from this IP. Set REDDIT_CLIENT_ID / REDDIT_CLIENT_SECRET to use the API. Skipping Reddit.`
+        );
+        break;
+      }
       if (!useOAuth && /HTTP 429/.test(err.message)) {
         rss429Failures += 1;
         if (max429SubredditFailures > 0 && rss429Failures >= max429SubredditFailures) {
