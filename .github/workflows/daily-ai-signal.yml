@@ -2,6 +2,11 @@ name: Daily AI Signal
 
 on:
   workflow_dispatch:
+    inputs:
+      lookback_days:
+        description: "How many days of posts to cover (1 = daily digest)"
+        required: false
+        default: "1"
   schedule:
     # 3:00 AM America/New_York (DST-safe): run at both 07:00 and 08:00 UTC,
     # then a step below picks whichever cron equals 03:00 ET for the current
@@ -56,6 +61,7 @@ jobs:
       DIGEST_LANGUAGE: ${{ vars.DIGEST_LANGUAGE }}
 
       ARTICLES_LOOKBACK_DAYS: ${{ vars.ARTICLES_LOOKBACK_DAYS }}
+      DIGEST_LOOKBACK_DAYS: ${{ inputs.lookback_days || '1' }}
       DIGEST_SKIP_ARTICLES: ${{ vars.DIGEST_SKIP_ARTICLES }}
 
     steps:

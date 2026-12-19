@@ -17,6 +17,9 @@
  *     subreddit, author, selftext, created }
  */
 
+// Full decoder (numeric entities too, e.g. Reddit's &#32;).
+import { decodeEntities as decodeAllEntities } from './rss.js';
+
 const SOURCE = 'reddit';
 const USER_AGENT =
   process.env.REDDIT_USER_AGENT || 'daily-ai-signal/0.1 (personal digest)';
@@ -104,7 +107,9 @@ function decodeEntities(s) {
 }
 
 function stripHtml(html) {
-  return decodeEntities(html.replace(/<[^>]+>/g, ' '))
+  // Atom <content type="html"> is entity-encoded markup: decode first so the
+  // tags become real tags and are stripped, then decode the text entities.
+  return decodeAllEntities(decodeAllEntities(html).replace(/<[^>]+>/g, ' '))
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -114,7 +119,7 @@ function tag(block, name) {
   return m ? m[1].trim() : '';
 }
 
-function parseAtom(xml, subreddit) {
+export function parseAtom(xml, subreddit) {
   const entries = xml.match(/<entry>[\s\S]*?<\/entry>/g) || [];
   return entries.map(entry => {
     const rawId = tag(entry, 'id').replace(/^t3_/, '').replace(/_$/, '');
@@ -124,13 +129,23 @@ function parseAtom(xml, subreddit) {
     const authorBlock = tag(entry, 'author');
     const author = (authorBlock.match(/<name>([\s\S]*?)<\/name>/)?.[1] || 'unknown').replace(/^\/u\//, '');
     const contentHtml = tag(entry, 'content');
-    const selftext = stripHtml(contentHtml).slice(0, 1200);
+    const decodedHtml = decodeEntities(contentHtml);
+    // Link posts carry the real article as an <a href>[link]</a>; self posts
+    // point that anchor back at reddit. Keep the external one so the content
+    // can be fetched and summarized later (see src/enrich.js).
+    const linkHref = decodedHtml.match(/<a href="([^"]+)">\s*\[link\]\s*<\/a>/)?.[1];
+    const externalUrl =
+      linkHref && !/^https?:\/\/(www\.|old\.)?reddit\.com\//.test(linkHref) ? decodeEntities(linkHref) : '';
+    const selftext = stripHtml(contentHtml)
+      .replace(/submitted by \/u\/\S+\s*(\[link\])?\s*(\[comments\])?\s*$/i, '')
+      .trim()
+      .slice(0, 1200);
     const published = tag(entry, 'published');
     return {
       source: SOURCE,
       id: `${SOURCE}:${rawId || permalink}`,
       title,
-      url: permalink,
+      url: externalUrl || permalink,
       permalink,
       score: 0, // unknown via RSS
       numComments: 0, // unknown via RSS
@@ -194,7 +209,7 @@ export async function collect(config) {
   const {
     subreddits = [],
     sort = 'top',
-    timeWindow = 'day',
+    timeWindow: configuredWindow = 'day',
     limitPerSubreddit = 25,
     minScore = 0,
     // Pacing overrides. Anonymous RSS only allows ~1 request per ~30s, so these
@@ -204,6 +219,11 @@ export async function collect(config) {
     rssBackoffMs,
     max429Failures
   } = config;
+
+  // A multi-day digest (DIGEST_LOOKBACK_DAYS > 1) needs Reddit's wider "top" window.
+  const lookbackDays = Number(process.env.DIGEST_LOOKBACK_DAYS) || 1;
+  const timeWindow = lookbackDays > 1 ? (lookbackDays <= 7 ? 'week' : 'month') : configuredWindow;
+  const cutoff = lookbackDays > 1 ? Math.floor(Date.now() / 1000) - lookbackDays * 86400 : 0;
 
   const useOAuth = hasOAuth();
   const fetchOne = useOAuth ? fetchSubredditOAuth : fetchSubredditRss;
@@ -250,7 +270,11 @@ export async function collect(config) {
         backoffMs: rssBackoffMs
       });
       // Only apply the min-score gate when scores are actually known (OAuth).
-      const kept = posts.filter(p => p.score === 0 || p.score >= minScore);
+      // Reddit's "week"/"month" listings are wider than a 2-6 day digest, so
+      // posts are also cut to the exact lookback window.
+      const kept = posts.filter(
+        p => (p.score === 0 || p.score >= minScore) && (!cutoff || !p.created || p.created >= cutoff)
+      );
       all.push(...kept);
       covered.push(sub);
       console.log(`[${SOURCE}] r/${sub}: ${kept.length} posts`);

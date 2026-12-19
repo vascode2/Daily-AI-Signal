@@ -23,6 +23,7 @@ import * as hackernews from './collectors/hackernews.js';
 import * as x from './collectors/x.js';
 import * as rss from './collectors/rss.js';
 import { filterAndGroup } from './filter.js';
+import { enrichGroups } from './enrich.js';
 import { summarizeGroups, summarizeArticles } from './summarize.js';
 import { buildDigest, buildArticlesSection, saveDigest, digestDate } from './render-markdown.js';
 import { publishDigest, updateParentPageTitle } from './notion.js';
@@ -75,7 +76,24 @@ async function main() {
 
   // 2. Filter + rank + group.
   console.log('[2/6] Filtering, ranking, grouping...');
-  const groups = filterAndGroup(collected, topicsConfig);
+  // Pick a few reserve candidates per topic, so posts dropped for lack of
+  // content below can be replaced by the next-ranked ones.
+  const rawGroups = filterAndGroup(collected, topicsConfig, { reserve: 3 });
+
+  // Posts with nothing but a title produce empty summaries. Fetch the linked
+  // article for thin posts, then drop the ones that still have no content.
+  await enrichGroups(rawGroups);
+  const hasContent = p => (p.selftext || '').length >= 80 || Boolean(p.articleText);
+  const shown = new Set();
+  const groups = rawGroups
+    .map(g => {
+      const posts = g.posts
+        .filter(p => hasContent(p) && !shown.has(p.id))
+        .slice(0, g.limit);
+      posts.forEach(p => shown.add(p.id));
+      return { ...g, posts };
+    })
+    .filter(g => g.posts.length > 0);
   const keptCount = groups.reduce((n, g) => n + g.posts.length, 0);
 
   // 3. Summarize each group with Gemini.
@@ -84,8 +102,12 @@ async function main() {
 
   // 4. Check Artificial Analysis for newly published articles.
   let articlesBlock = '';
-  const lookbackDays =
-    Number(process.env.ARTICLES_LOOKBACK_DAYS) || articlesConfig.lookbackDays || 1;
+  // The workflow always sets ARTICLES_LOOKBACK_DAYS (default 1), so a
+  // multi-day digest must widen it rather than lose to it.
+  const lookbackDays = Math.max(
+    Number(process.env.ARTICLES_LOOKBACK_DAYS) || articlesConfig.lookbackDays || 1,
+    Number(process.env.DIGEST_LOOKBACK_DAYS) || 1
+  );
   if (skipArticles || !articlesConfig.enabled) {
     console.log('[4/6] Skipping article monitor (disabled or --skip-articles).');
   } else {
@@ -116,7 +138,13 @@ async function main() {
     date,
     sections,
     lead: articlesBlock,
-    stats: { collected: collected.length, kept: keptCount, topics: groups.length, originCounts }
+    stats: {
+      collected: collected.length,
+      kept: keptCount,
+      topics: groups.length,
+      originCounts,
+      lookbackDays: Number(process.env.DIGEST_LOOKBACK_DAYS) || 1
+    }
   });
   await saveDigest(markdown, date, ROOT);
 

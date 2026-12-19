@@ -1,5 +1,6 @@
 {
   "maxPostsPerTopic": 5,
+  "requireAiTermFrom": ["hackernews", "r/selfhosted", "r/SideProject", "r/automation", "r/n8n"],
   "topics": [
     {
       "name": "🌍 다양한 분야의 AI 활용",

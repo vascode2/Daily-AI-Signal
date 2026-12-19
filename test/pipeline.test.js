@@ -14,6 +14,7 @@ import { dirname, join } from 'node:path';
 
 import { collect } from '../src/collectors/x.js';
 import { filterAndGroup } from '../src/filter.js';
+import { parseAtom } from '../src/collectors/reddit.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(__dirname, '..');
@@ -232,4 +233,34 @@ test('use-case posts outrank technical posts; per-topic max applies', () => {
   )[0].posts;
   assert.equal(picked.length, 2, 'topic max caps the group');
   assert.equal(picked[0].id, 'u1', 'the use-case story leads');
+});
+
+test('posts from general sources must mention AI', () => {
+  const mk = (id, title, source) => ({
+    source, id, title, url: 'u', permalink: 'u', score: 100, numComments: 10, metricsKnown: true,
+    origin: source === 'hackernews' ? 'Hacker News' : 'r/LocalLLaMA', subreddit: 'LocalLLaMA',
+    author: 'a', selftext: '', created: 0
+  });
+  const groups = filterAndGroup(
+    [
+      mk('h1', 'Phones in my classroom', 'hackernews'),
+      mk('h2', 'Teachers in my classroom try ChatGPT', 'hackernews'),
+      { ...mk('h3', 'Phones in my classroom again', 'hackernews'), selftext: 'unlike AI, this is about rules' },
+      mk('r1', 'My classroom setup', 'reddit')
+    ],
+    { requireAiTermFrom: ['hackernews'], topics: [{ name: 'Fields', keywords: ['classroom'] }] }
+  );
+  assert.deepEqual(groups[0].posts.map(p => p.id).sort(), ['h2', 'r1']);
+});
+
+test('Reddit RSS link posts keep the external URL and no markup', () => {
+  const xml = `<feed><entry><id>t3_abc</id><title>Nurses try an AI scribe</title>
+<author><name>/u/bob</name></author>
+<link href="https://www.reddit.com/r/artificial/comments/abc/x/" />
+<content type="html">&lt;table&gt; &lt;tr&gt;&lt;td&gt; &amp;#32; submitted by &amp;#32; &lt;a href=&quot;https://www.reddit.com/user/bob&quot;&gt; /u/bob &lt;/a&gt; &lt;br/&gt; &lt;span&gt;&lt;a href=&quot;https://news.example.com/scribe?a=1&amp;amp;b=2&quot;&gt;[link]&lt;/a&gt;&lt;/span&gt; &amp;#32; &lt;span&gt;&lt;a href=&quot;https://www.reddit.com/r/artificial/comments/abc/x/&quot;&gt;[comments]&lt;/a&gt;&lt;/span&gt; &lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;</content>
+<published>2026-12-18T10:00:00+00:00</published></entry></feed>`;
+  const [p] = parseAtom(xml, 'artificial');
+  assert.equal(p.url, 'https://news.example.com/scribe?a=1&b=2');
+  assert.equal(p.permalink, 'https://www.reddit.com/r/artificial/comments/abc/x/');
+  assert.ok(!/[<>]|submitted by|\[link\]/.test(p.selftext), `clean selftext, got: ${p.selftext}`);
 });

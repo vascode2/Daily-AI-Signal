@@ -39,6 +39,25 @@ const NOISE_HINTS = [
   'unpopular opinion', 'poll', 'meta'
 ];
 
+import { AI_RELEVANCE } from './collectors/rss.js';
+
+/**
+ * General-interest sources (Hacker News, r/selfhosted, ...) post plenty that
+ * is not about AI, and broad topic keywords ("classroom", "business", "show hn")
+ * would let it through. Posts from origins listed in `requireAiTermFrom` must
+ * mention AI explicitly.
+ */
+function passesAiGate(post, requireFrom) {
+  if (!requireFrom.has(post.origin || `r/${post.subreddit}`) && !requireFrom.has(post.source)) {
+    return true;
+  }
+  // A passing mention in a long body is not enough: the title must be about
+  // AI, or the body must keep coming back to it.
+  if (AI_RELEVANCE.test(post.title)) return true;
+  const hits = (post.selftext || '').match(new RegExp(AI_RELEVANCE.source, 'gi')) || [];
+  return hits.length >= 3;
+}
+
 function matchTopics(post, topics) {
   // A feed can pin its posts to one topic (e.g. an investing newsletter), which
   // keeps them out of keyword-matched sections that would misframe them.
@@ -146,7 +165,7 @@ function interleaveBySource(candidates) {
   return ranked.map(r => r.post);
 }
 
-export function filterAndGroup(posts, topicsConfig) {
+export function filterAndGroup(posts, topicsConfig, { reserve = 0 } = {}) {
   const topics = topicsConfig.topics || [];
   const maxPerTopic = topicsConfig.maxPostsPerTopic || 5;
 
@@ -158,7 +177,9 @@ export function filterAndGroup(posts, topicsConfig) {
 
   // Attach topic matches + score; drop non-matching (noise) posts.
   const enriched = [];
+  const requireFrom = new Set(topicsConfig.requireAiTermFrom || []);
   for (const post of posts) {
+    if (!passesAiGate(post, requireFrom)) continue;
     const matched = matchTopics(post, topics);
     if (matched.length === 0) continue;
     enriched.push({
@@ -181,12 +202,14 @@ export function filterAndGroup(posts, topicsConfig) {
     for (const p of inTopic) {
       if (usedIds.has(p.id)) continue;
       picked.push(p);
-      usedIds.add(p.id);
-      if (picked.length >= (topic.max || maxPerTopic)) break;
+      // Reserves (past the topic's limit) stay available to later topics; the
+      // final cross-topic de-dup happens after enrichment (src/index.js).
+      if (picked.length <= (topic.max || maxPerTopic)) usedIds.add(p.id);
+      if (picked.length >= (topic.max || maxPerTopic) + reserve) break;
     }
 
     if (picked.length > 0) {
-      groups.push({ topic: topic.name, posts: picked, note: topic.prompt });
+      groups.push({ topic: topic.name, posts: picked, note: topic.prompt, limit: topic.max || maxPerTopic });
     }
   }
 

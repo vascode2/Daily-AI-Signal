@@ -199,10 +199,11 @@ function buildPrompt(topic, posts, note) {
   const isKorean = lang.startsWith('ko');
   const list = posts
     .map((p, i) => {
-      const body = p.selftext ? `\n   Body: ${p.selftext.slice(0, 700)}` : '';
+      const body = p.selftext ? `\n   Body: ${p.selftext.slice(0, 1200)}` : '';
+      const article = p.articleText ? `\n   Linked article: ${p.articleText.slice(0, 2500)}` : '';
       const origin = p.origin || `r/${p.subreddit}`;
       const engagement = p.score > 0 ? `, ${p.score} points, ${p.numComments} comments` : '';
-      return `${i + 1}. (${origin}${engagement})\n   Title: ${p.title}${body}\n   Link: ${p.permalink}`;
+      return `${i + 1}. (${origin}${engagement})\n   Title: ${p.title}${body}${article}\n   Link: ${p.permalink}`;
     })
     .join('\n\n');
 
@@ -222,6 +223,11 @@ Rules:
 - Write in plain everyday language. Avoid jargon (quantization, VRAM, tokens/s, GGUF, RAG,
   embeddings, benchmarks...). If a technical term is unavoidable, explain it in a few
   words in parentheses. Never explain how the code or model works internally.
+- Base every bullet on the Body / Linked article text, with concrete details from it
+  (what exactly was built or announced, who uses it, the outcome or numbers).
+- NEVER write that only the title is available, that details are unknown, or that the
+  reader should check the original. If a post has no content beyond its title, or you
+  cannot say anything concrete about it, OMIT that post entirely.
 - SKIP posts that are purely technical (hardware tuning, model internals, debugging,
   benchmark numbers) with no real-world story. Fewer bullets is better than padding.
 - The <source> tag MUST be included at the END of each bullet, exactly as provided

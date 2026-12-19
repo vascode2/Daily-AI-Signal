@@ -15,6 +15,10 @@
 
 const SOURCE = 'rss';
 
+// Some hosts (Substack) refuse unknown bot agents from cloud IPs.
+export const BROWSER_UA =
+  'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36';
+
 const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
 
 export function decodeEntities(text) {
@@ -105,13 +109,15 @@ export async function collect(config) {
     return [];
   }
   const { feeds = [], hoursBack = 30, maxPerFeed = 5, bodyChars = 1500, timeoutMs = 20000 } = config;
-  const since = Date.now() - hoursBack * 3600 * 1000;
+  const lookbackDays = Number(process.env.DIGEST_LOOKBACK_DAYS) || 1;
+  const windowHours = Math.max(hoursBack, lookbackDays * 24 + 6);
+  const since = Date.now() - windowHours * 3600 * 1000;
   const posts = [];
 
   for (const feed of feeds) {
     try {
       const res = await fetch(feed.url, {
-        headers: { 'User-Agent': 'daily-ai-signal/0.1', Accept: 'application/rss+xml, application/atom+xml, text/xml, */*' },
+        headers: { 'User-Agent': BROWSER_UA, Accept: 'application/rss+xml, application/atom+xml, text/xml, */*' },
         signal: AbortSignal.timeout(timeoutMs)
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -139,7 +145,7 @@ export async function collect(config) {
           topicHint: feed.topic
         });
       }
-      console.log(`[${SOURCE}] ${feed.name}: ${fresh.length} new (last ${hoursBack}h).`);
+      console.log(`[${SOURCE}] ${feed.name}: ${fresh.length} new (last ${windowHours}h).`);
     } catch (err) {
       console.error(`[${SOURCE}] ${feed.name} failed: ${err.message}`);
     }

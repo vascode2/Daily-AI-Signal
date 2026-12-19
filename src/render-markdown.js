@@ -105,8 +105,8 @@ export function buildDigest({ date, sections, stats, lead }) {
     .join(' · ');
   lines.push(
     isKorean
-      ? `> 수집: ${stats.collected} | 선정: ${stats.kept} | 토픽: ${stats.topics}`
-      : `> Collected: ${stats.collected} | Selected: ${stats.kept} | Topics: ${stats.topics}`
+      ? `> 수집: ${stats.collected} | 선정: ${stats.kept} | 토픽: ${stats.topics}${stats.lookbackDays > 1 ? ` | 기간: 최근 ${stats.lookbackDays}일` : ''}`
+      : `> Collected: ${stats.collected} | Selected: ${stats.kept} | Topics: ${stats.topics}${stats.lookbackDays > 1 ? ` | Window: last ${stats.lookbackDays} days` : ''}`
   );
   if (originList) {
     lines.push(isKorean ? `> 출처: ${originList}` : `> Sources: ${originList}`);
