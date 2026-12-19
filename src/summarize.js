@@ -260,6 +260,40 @@ function fallbackSection(posts) {
   return `${intro}\n\n${bullets}`;
 }
 
+/** Edit distance, capped: returns max + 1 as soon as it is exceeded. */
+function editDistance(a, b, max) {
+  if (Math.abs(a.length - b.length) > max) return max + 1;
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i];
+    let rowMin = i;
+    for (let j = 1; j <= b.length; j++) {
+      cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      rowMin = Math.min(rowMin, cur[j]);
+    }
+    if (rowMin > max) return max + 1;
+    prev = cur;
+  }
+  return prev[b.length];
+}
+
+/**
+ * The model occasionally mangles a URL it copies (a hyphen turned into a
+ * space, a dropped character). Point a link back at the URL that was actually
+ * given, but only when exactly one given URL is within a couple of edits;
+ * anything else is left as written rather than risk citing the wrong source.
+ */
+export function repairLinks(markdown, knownUrls, maxEdits = 2) {
+  const known = [...new Set(knownUrls.filter(Boolean))];
+  if (!markdown || known.length === 0) return markdown;
+  return markdown.replace(/\]\(([^)\n]+)\)/g, (match, url) => {
+    const trimmed = url.trim();
+    if (known.includes(trimmed)) return `](${trimmed})`;
+    const close = known.filter(k => editDistance(k, trimmed, maxEdits) <= maxEdits);
+    return close.length === 1 ? `](${close[0]})` : match;
+  });
+}
+
 /**
  * @param {Array<{topic, posts}>} groups
  * @returns {Promise<Array<{topic, section}>>} markdown section per topic
@@ -289,7 +323,10 @@ export async function summarizeGroups(groups, date) {
       );
       results.push({
         topic: g.topic,
-        section: normalizeMarkdownLinks(section || fallbackSection(g.posts))
+        section: repairLinks(
+          normalizeMarkdownLinks(section || fallbackSection(g.posts)),
+          g.posts.map(p => p.permalink)
+        )
       });
       console.log(`[summarize] ${g.topic}: done.`);
     } catch (err) {
@@ -378,7 +415,10 @@ export async function summarizeArticles(articles, date) {
   try {
     const text = await generateWithFallback(buildArticlesPrompt(articles), apiKey, timeoutMs, 'articles');
     console.log('[summarize] articles: done.');
-    return normalizeMarkdownLinks(text || fallbackArticlesSection(articles));
+    return repairLinks(
+      normalizeMarkdownLinks(text || fallbackArticlesSection(articles)),
+      articles.map(a => a.url)
+    );
   } catch (err) {
     console.error(`[summarize] articles failed: ${err.message}`);
     recordFailure('articles', { model: 'all', attempt: 99, message: err.message });
